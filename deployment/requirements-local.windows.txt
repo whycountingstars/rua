@@ -1,0 +1,25 @@
+# Simulator/agent only. Install torch CPU separately; install RPent-RLinf with --no-deps.
+numpy==1.26.4
+mujoco==3.3.0
+robosuite==1.5.2
+numba==0.61.2
+opencv-python==4.10.0.84
+gym==0.25.2
+gymnasium
+omegaconf
+fastapi
+pydantic>=2
+huggingface-hub<1
+scipy
+imageio
+imageio-ffmpeg
+portalocker
+bddl
+h5py
+matplotlib
+easydict
+PyYAML
+filelock
+cloudpickle
+termcolor
+tqdm

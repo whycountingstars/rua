@@ -1,0 +1,19 @@
+{
+  "schema": "rua.stage_plan.v1",
+  "source": "human_authored_example",
+  "task": "Put both the alphabet soup and the cream cheese box in the basket",
+  "stages": [
+    {
+      "id": "place_soup",
+      "subject": "alphabet_soup_1",
+      "effects": ["in_basket_and_settled"],
+      "requires": []
+    },
+    {
+      "id": "place_cheese",
+      "subject": "cream_cheese_1",
+      "effects": ["in_basket_and_settled"],
+      "requires": ["place_soup"]
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "profile": "libero_pro_local_remote",
+  "local_root": "D:/RUA_Local",
+  "suite": "libero_object_swap",
+  "task": 0,
+  "seed": 0,
+  "planner": {
+    "runtime": "codex",
+    "model": "gpt-5.6-sol",
+    "base_url": "https://api.openlux.ai/v1",
+    "api_key_env": "OPENAI_API_KEY",
+    "reasoning_effort": "medium"
+  },
+  "vla": {
+    "endpoint": "http://127.0.0.1:18105",
+    "remote_port": 18105,
+    "checkpoint": "RLinf/RLinf-Pi05-LIBERO-130-fullshot-SFT",
+    "revision": "6222623f635769bfc73c9472e29fab9b7fd8e027"
+  },
+  "sam3_enabled": false,
+  "max_episode_steps": 200,
+  "max_turns": 4,
+  "budget_s": 180
+}

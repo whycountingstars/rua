@@ -1,0 +1,75 @@
+diff --git a/robots/libero/env_server.py b/robots/libero/env_server.py
+index 86e57d9..339a5e8 100644
+--- a/robots/libero/env_server.py
++++ b/robots/libero/env_server.py
+@@ -88,7 +88,7 @@ def build_env_cfg(
+                 # Render depth too, so we can back-project pixels to world
+                 # from depth + camera calibration
+                 "camera_depths": True,
+-                "horizon": max_episode_steps,
++                "horizon": max_episode_steps + 15,  # RLinf reset settling steps
+                 **(
+                     {"robots": [os.environ["LIBERO_ROBOT_BASE"]]}
+                     if os.environ.get("LIBERO_ROBOT_BASE")
+@@ -340,6 +340,9 @@ def main():
+         suite_name=args.suite,
+         max_episode_steps=args.max_episode_steps,
+     )
++    # Initialize Windows render workers before HTTP and stdin-watch threads.
++    if os.name == "nt":
++        raw_env.reset()
+     facade = LiberoEnvFacade(
+         raw_env,
+         meta={
+diff --git a/robots/libero/robot_spec.py b/robots/libero/robot_spec.py
+index 81c7063..d0deef2 100644
+--- a/robots/libero/robot_spec.py
++++ b/robots/libero/robot_spec.py
+@@ -17,6 +17,7 @@
+ from __future__ import annotations
+ 
+ import argparse
++import os
+ import sys
+ from datetime import datetime
+ from functools import partial
+@@ -393,7 +394,7 @@ def _spawn_env_server(
+         ],
+         env_overrides={
+             "LIBERO_TYPE": args.libero_type or get_libero_type(),
+-            "MUJOCO_GL": "egl",
++            "MUJOCO_GL": "wgl" if os.name == "nt" else "egl",
+             "ROBOT_PLATFORM": "LIBERO",
+         },
+         log_path=str(output_dir / "env_server.log"),
+diff --git a/rpent/memory/manager.py b/rpent/memory/manager.py
+index 3ae2d56..5599d68 100644
+--- a/rpent/memory/manager.py
++++ b/rpent/memory/manager.py
+@@ -16,7 +16,7 @@
+ 
+ from __future__ import annotations
+ 
+-import fcntl
++import portalocker as fcntl
+ import os
+ import re
+ import shutil
+@@ -225,7 +225,7 @@ class MemoryManager:
+         lock_path = internal / "merge.lock"
+         lock_path.touch(exist_ok=True)
+         with lock_path.open("r+") as lock_file:
+-            fcntl.flock(lock_file, fcntl.LOCK_EX)
++            fcntl.lock(lock_file, fcntl.LOCK_EX)
+             published_draft = False
+             for source in sorted(inbox.glob("*.md")):
+                 try:
+@@ -363,7 +363,7 @@ class MemoryManager:
+                 if memory_id in ids:
+                     problems.append(
+                         f"{path.relative_to(root)}: duplicate id also in "
+-                        f"{ids[memory_id].relative_to(root)}"
++                        f"{ids[memory_id].relative_to(root).as_posix()}"
+                     )
+                 ids[memory_id] = path
+         return problems

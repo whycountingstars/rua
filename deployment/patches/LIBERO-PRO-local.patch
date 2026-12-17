@@ -1,0 +1,13 @@
+diff --git a/liberopro/liberopro/envs/bddl_base_domain.py b/liberopro/liberopro/envs/bddl_base_domain.py
+index a0725b9..07b1c58 100644
+--- a/liberopro/liberopro/envs/bddl_base_domain.py
++++ b/liberopro/liberopro/envs/bddl_base_domain.py
+@@ -21,7 +21,7 @@ from liberopro.liberopro.envs.regions import *
+ from liberopro.liberopro.envs.arenas import *
+ 
+ 
+-DIR_PATH = os.path.dirname(os.path.realpath(__file__))
++DIR_PATH = os.path.dirname(os.path.abspath(__file__))
+ 
+ TASK_MAPPING = {}
+ 
