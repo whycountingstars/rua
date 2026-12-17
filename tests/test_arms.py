@@ -196,7 +196,7 @@ def test_copy_guides_copies_the_three_files_and_hashes_them(tmp_path):
     src = tmp_path / "guides-src"
     src.mkdir(parents=True)
     for name in GUIDE_NAMES:
-        (src / name).write_text(f"# {name}\n")
+        (src / name).write_text(f"# {name}\n", encoding="utf-8", newline="\n")
     digests = copy_guides(src, tmp_path / "ws" / "guides")
     assert set(digests) == set(GUIDE_NAMES)
     assert digests["env_calibration.md"] == hashlib.sha256(b"# env_calibration.md\n").hexdigest()

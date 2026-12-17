@@ -25,23 +25,31 @@ from __future__ import annotations
 import argparse
 import contextlib
 import hashlib
-import json
+import json as json
 import shutil
 import signal
 import sys
-import time
+import time as time
 from argparse import Namespace
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from .._backend import Ledger
-from ..libero import LiberoRobot
-from ..prompt import TaskCard, render_prompt
-from ..runner import PolicyLoadError, load_policy, policy_sha256, run_policy
-from ..sandbox import DESCRIPTION as SANDBOX_DESCRIPTION
-from ..sandbox import audit_source, make_builtins
-from .common import RESULT_SCHEMA, RpentBackend, resolve_rpent_root
+from .._backend import Ledger as Ledger
+from ..libero import LiberoRobot as LiberoRobot
+from ..prompt import TaskCard
+from ..prompt import render_prompt as render_prompt
+from ..runner import PolicyLoadError as PolicyLoadError
+from ..runner import load_policy as load_policy
+from ..runner import policy_sha256 as policy_sha256
+from ..runner import run_policy as run_policy
+from ..sandbox import DESCRIPTION as SANDBOX_DESCRIPTION  # noqa: F401
+from ..sandbox import audit_source as audit_source
+from ..sandbox import make_builtins as make_builtins
+from . import _episode
+from .common import RESULT_SCHEMA as RESULT_SCHEMA
+from .common import RpentBackend as RpentBackend
+from .common import resolve_rpent_root
 
 CARD_IMAGES = ("agentview_high.png", "wrist_high.png")
 
@@ -230,118 +238,10 @@ def run_episode(
 ) -> dict[str, Any]:
     """Run one policy file for one cell and write ``result.json``."""
 
-    out_dir.mkdir(parents=True, exist_ok=True)
-    started = time.perf_counter()
-    created_at = time.strftime("%Y-%m-%dT%H:%M:%S%z")
-    result: dict[str, Any] = {
-        "schema": RESULT_SCHEMA,
-        "system": "pyrualean",
-        "backend": "libero",
-        "suite": cell.suite,
-        "task": cell.task,
-        "seed": cell.seed,
-        "task_language": None,
-        "policy": {
-            "path": str(policy_path),
-            "sha256": policy_sha256(policy_path),
-            "bytes": policy_path.stat().st_size,
-        },
-        "environment_success": False,
-        "status": "boot_error",
-        "reason": None,
-        "error": None,
-        "calls": 0,
-        "stateful_calls": 0,
-        "env_steps": 0,
-        "env_steps_total": None,
-        "policy_wall_s": None,
-        "startup_s": None,
-        "total_wall_s": None,
-        "timeout_s": timeout_s,
-        "max_episode_steps": cell.max_episode_steps,
-        "prompt": None,
-        "host": {
-            "python": sys.executable,
-            "cuda_device": cell.cuda_device,
-            "libero_type": cell.libero_type,
-        },
-        "created_at": created_at,
-        "notes": [],
-    }
-    shutil.copyfile(policy_path, out_dir / "policy.py")
-
-    toolkit = None
-    daemons: list[Any] = []
-    ledger = Ledger()
-    try:
-        toolkit, daemons = boot(cell, out_dir, rpent_root=rpent_root)
-        result["host"]["rpent_root"] = str(resolve_rpent_root(rpent_root))
-        result["startup_s"] = time.perf_counter() - started
-        backend = RpentBackend(toolkit)
-        card = dump_card(toolkit, cell, out_dir)
-        result["task_language"] = card.task_language
-        bundle = render_prompt(card, budget_s=int(timeout_s))
-        prompt_text = bundle.text()
-        (out_dir / "prompt.txt").write_text(prompt_text, encoding="utf-8")
-        result["prompt"] = {
-            "chars": len(prompt_text),
-            "sha256": _sha256_text(prompt_text),
-            "images": list(bundle.images),
-        }
-
-        robo = LiberoRobot(backend, ledger=ledger)
-        _install_sigterm()
-        scratch = out_dir / "workspace"
-        scratch.mkdir(exist_ok=True)
-        result["host"]["sandbox"] = SANDBOX_DESCRIPTION
-        result["policy"]["sandbox_flags"] = audit_source(
-            policy_path.read_text(encoding="utf-8", errors="replace"), workspace=scratch
-        )
-        try:
-            policy = load_policy(policy_path, builtins=make_builtins(scratch))
-        except PolicyLoadError as exc:
-            result["status"] = "error"
-            result["reason"] = "load"
-            result["error"] = {"type": "PolicyLoadError", "message": str(exc)}
-        else:
-            with open(out_dir / "policy_output.txt", "w", encoding="utf-8") as handle:
-                with contextlib.redirect_stdout(handle), contextlib.redirect_stderr(handle):
-                    outcome = run_policy(policy, robo, timeout_s=timeout_s)
-            result["status"] = outcome.status
-            result["reason"] = outcome.reason
-            result["policy_wall_s"] = outcome.elapsed_s
-            if outcome.error_type:
-                result["error"] = {
-                    "type": outcome.error_type,
-                    "message": outcome.error_message,
-                    "traceback": outcome.traceback,
-                }
-        result["environment_success"] = bool(toolkit.solved())
-        result["env_steps_total"] = backend.env_steps()
-    except BaseException as exc:  # noqa: BLE001 - the result records boot failures
-        result["error"] = {"type": type(exc).__name__, "message": str(exc)}
-        if result["status"] == "boot_error":
-            result["notes"].append("host failed before the policy started")
-        else:
-            result["status"] = "error"
-        if isinstance(exc, KeyboardInterrupt):
-            result["reason"] = "interrupted"
-    finally:
-        result["calls"] = len(ledger)
-        result["stateful_calls"] = ledger.stateful_calls()
-        result["env_steps"] = ledger.env_steps()
-        ledger.write_jsonl(out_dir / "calls.jsonl")
-        if toolkit is not None:
-            with contextlib.suppress(Exception):
-                toolkit.close()
-        for daemon in reversed(daemons):
-            with contextlib.suppress(Exception):
-                daemon.stop()
-        result["total_wall_s"] = time.perf_counter() - started
-        (out_dir / "result.json").write_text(
-            json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-        )
-    return result
+    return _episode.run_episode(
+        sys.modules[__name__], "libero", policy_path, cell, out_dir,
+        timeout_s=timeout_s, rpent_root=rpent_root,
+    )
 
 
 def _install_sigterm() -> None:
@@ -379,45 +279,7 @@ def _cell(args: argparse.Namespace) -> Cell:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        prog="python -m pyrualean.hosts.rpent_libero", description=__doc__
-    )
-    sub = parser.add_subparsers(dest="command", required=True)
-    run = sub.add_parser("run", help="run one policy file for one cell")
-    run.add_argument("--policy", type=Path, required=True)
-    run.add_argument("--timeout-s", type=float, default=1200.0)
-    _add_cell_args(run)
-    card = sub.add_parser("card", help="dump the task card for one cell")
-    _add_cell_args(card)
-    args = parser.parse_args(argv)
-    if args.command == "run":
-        result = run_episode(
-            args.policy.resolve(),
-            _cell(args),
-            args.out.resolve(),
-            timeout_s=args.timeout_s,
-            rpent_root=args.rpent_root,
-        )
-        print(
-            json.dumps(
-                {
-                    k: result[k]
-                    for k in (
-                        "status",
-                        "reason",
-                        "environment_success",
-                        "calls",
-                        "env_steps",
-                        "policy_wall_s",
-                    )
-                },
-                ensure_ascii=False,
-            )
-        )
-        return 0 if result["status"] != "boot_error" else 2
-    card_obj = card_only(_cell(args), args.out.resolve(), rpent_root=args.rpent_root)
-    print(card_obj.to_json())
-    return 0
+    return _episode.main(sys.modules[__name__], "libero", argv)
 
 
 if __name__ == "__main__":

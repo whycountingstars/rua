@@ -5,6 +5,7 @@ import shlex
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from campaign_stage import upload_delivery
 from remote_access import REMOTE_CODE, node_connection, run
 
 
@@ -98,18 +99,15 @@ printf '%s\\n' "$?" > "$RC_CODE/overnight_20261212/anchor_confirmation_v1.exit"
 """
     shell = delivery / "anchor_confirmation_v1.sh"
     shell.write_text(script, encoding="utf-8", newline="\n")
-    with node_connection("207") as client:
-        receipt = run(client, "mkdir -p -- " + shlex.quote(remote))
-        if receipt["returncode"]:
-            raise RuntimeError(receipt)
-        with client.open_sftp() as sftp:
-            for name in [*plan["files_sha256"], "manifest.json", shell.name]:
-                sftp.put(str(delivery / name), remote + "/" + name)
-        receipt = run(
-            client,
-            "tmux new-session -d -s rua-anchor-confirm-v1-20261212 "
-            + shlex.quote("bash " + remote + "/" + shell.name),
-        )
+    receipt = upload_delivery(
+        delivery,
+        remote,
+        [*plan["files_sha256"], "manifest.json", shell.name],
+        "tmux new-session -d -s rua-anchor-confirm-v1-20261212 "
+        + shlex.quote("bash " + remote + "/" + shell.name),
+        connect=node_connection,
+        execute=run,
+    )
     (delivery / "stage_receipt.json").write_text(json.dumps(receipt, indent=2))
     print(json.dumps(receipt))
     if receipt["returncode"]:
